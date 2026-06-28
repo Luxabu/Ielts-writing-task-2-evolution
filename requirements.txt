@@ -1,0 +1,15 @@
+# --- Google GenAI & LLM ---
+google-genai
+
+# --- NLP & Grammar Checking ---
+language_tool_python
+spacy
+cefrpy
+
+# --- Machine Learning & Deep Learning ---
+torch
+transformers
+
+# --- Data Science & Analytics ---
+numpy
+scikit-learn
