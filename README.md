@@ -1,135 +1,141 @@
-# 🏆 Hệ thống Chấm Điểm IELTS Writing Task 2 (Hybrid Approach)
+# IELTS Writing Task 2 Scoring System (Hybrid Approach)
 
-Hệ thống chấm điểm bài luận IELTS Writing Task 2 kết hợp giữa mô hình học sâu (Deep Learning), các thuật toán phân tích ngôn ngữ tự nhiên (NLP Heuristics) và mô hình ngôn ngữ lớn (Large Language Models - Gemini) để đưa ra điểm số chính xác và nhận xét chi tiết nhất cho người học.
+[![Python](https://img.shields.io/badge/Python-3.9%2B-blue?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![Deep Learning](https://img.shields.io/badge/DL-DeBERTa-red?style=flat-square&logo=pytorch&logoColor=white)](https://huggingface.co/docs/transformers/model_doc/deberta-v2)
+[![NLP](https://img.shields.io/badge/NLP-spaCy%20%26%20Transformers-green?style=flat-square&logo=scipy&logoColor=white)](https://spacy.io/)
+[![LLM](https://img.shields.io/badge/LLM-Gemini-orange?style=flat-square&logo=google-gemini&logoColor=white)](https://ai.google.dev/)
+[![UI](https://img.shields.io/badge/UI-Gradio-ff5a00?style=flat-square&logo=gradio&logoColor=white)](https://gradio.app/)
+
+The IELTS Writing Task 2 scoring system combines Deep Learning, Natural Language Processing (NLP Heuristics), and a Large Language Model (Gemini) to provide accurate scores and detailed feedback for learners.
 
 ---
 
-## 📌 Tổng quan Kiến trúc Hệ thống
+## System Architecture Overview
 
-Hệ thống được thiết kế theo mô hình **Hybrid Pipeline 3 Luồng** (3-Flow Architecture):
+The system is designed with a **3-Flow Hybrid Pipeline** (3-Flow Architecture):
 
 ```mermaid
 graph TD
-    A[Input: Đề bài & Bài luận] --> B[Bước 0: Phân tích đề bài - Gemini API]
-    B -->|Các vế, Chủ đề, Từ khóa| C[Luồng 2: Phân tích Heuristics - NLP]
-    A --> D[Luồng 1: Chấm điểm Deep Learning - DeBERTa]
-    C -->|Dữ liệu thống kê khách quan| E[Luồng 3: Tổng hợp & Ra quyết định - Gemini API]
-    D -->|Điểm số dự đoán ban đầu| E
-    E --> F[Output: Điểm số chính thức & Feedback tiếng Việt chi tiết]
+    A[Input: Prompt & Essay] --> B[Step 0: Prompt Analysis - Gemini API]
+    B -->|Requirements, Topic, Keywords| C[Flow 2: Heuristic Analysis - NLP]
+    A --> D[Flow 1: Deep Learning Scoring - DeBERTa]
+    C -->|Objective Statistical Data| E[Flow 3: Aggregation & Decision Making - Gemini API]
+    D -->|Initial Predicted Scores| E
+    E --> F[Output: Official Scores & Detailed Vietnamese Feedback]
 ```
 
-### 1. Luồng 1: Deep Learning Scoring ([flow1_deberta.py](file:///d:/05-06_HK2/nlp/Hybrid/flow1_deberta.py))
-*   **Mô hình**: Sử dụng mô hình Sequence Classification dựa trên kiến trúc **DeBERTa** được lưu trữ cục bộ tại thư mục [deberta](file:///d:/05-06_HK2/nlp/Hybrid/deberta).
-*   **Cách hoạt động**: 
-    *   Đầu vào là sự kết hợp giữa Đề bài (Prompt) và Bài luận (Essay).
-    *   Mô hình thực hiện hồi quy (regression) dự đoán đồng thời điểm số cho 4 tiêu chí chấm điểm IELTS chính thức:
+### 1. Flow 1: Deep Learning Scoring ([flow1_deberta.py](file:///d:/05-06_HK2/nlp/Hybrid/flow1_deberta.py))
+*   **Model**: Uses a Sequence Classification model based on the **DeBERTa** architecture, stored locally in the [deberta](file:///d:/05-06_HK2/nlp/Hybrid/deberta) directory.
+*   **How it works**: 
+    *   The input is a combination of the Prompt and the Essay.
+    *   The model performs regression to predict scores for the 4 official IELTS grading criteria simultaneously:
         1.  **Task Achievement (TA)**
         2.  **Coherence & Cohesion (CC)**
         3.  **Lexical Resource (LR)**
         4.  **Grammatical Range & Accuracy (GRA)**
-    *   Các điểm số đầu ra được giới hạn trong khoảng từ 0.0 đến 9.0.
+    *   Output scores are bounded within the range of 0.0 to 9.0.
 
-### 2. Luồng 2: Phân tích Heuristic & Đo lường Ngữ nghĩa ([flow2_heuristic.py](file:///d:/05-06_HK2/nlp/Hybrid/flow2_heuristic.py))
-Luồng này thực hiện tính toán một cách khách quan các chỉ số ngôn ngữ và cấu trúc bài viết thông qua các công cụ NLP truyền thống và mô hình Sentence Embeddings:
-*   **Phân tích Ngữ pháp (Grammar)**:
-    *   Sử dụng `language_tool_python` để phát hiện và đếm số lỗi ngữ pháp, lỗi chính tả.
-    *   Hệ thống có bộ lọc thông minh sử dụng thực thể tên riêng và từ loại (`SpaCy` POS tagging) nhằm loại bỏ các lỗi chính tả không đáng có (như tên riêng quốc gia, tên người, địa danh).
-*   **Đo lường Từ vựng (CEFR)**:
-    *   Sử dụng thư viện `cefrpy` và bộ parser của `SpaCy` để gán nhãn cấp độ từ vựng theo khung tham chiếu châu Âu (CEFR: từ A1 đến C2).
-    *   Đưa ra thống kê phân phối cấp độ từ vựng trong bài và tính toán điểm **CEFR trung bình** của toàn bài viết.
-*   **Tính toán độ Mạch lạc & Sự tập trung (Sentence Embeddings - MiniLM)**:
-    *   Sử dụng mô hình `sentence-transformers/all-MiniLM-L6-v2` để chuyển đổi các câu văn thành các vector đặc trưng (embeddings).
-    *   **Paragraph Focus (Độ tập trung của đoạn)**: Tính độ tương đồng ngữ nghĩa (Cosine Similarity) giữa các câu con trong đoạn văn so với câu chủ đề (Topic Sentence - thường là câu đầu tiên). Giúp phát hiện các câu bị lệch đề (Off-topic).
-    *   **Paragraph Flow (Mạch liên kết giữa các đoạn)**: Đo độ tương quan ngữ nghĩa giữa các câu chủ đề của các đoạn thân bài kế cận.
-    *   **Prompt Coverage (Độ bao phủ đề bài)**: Đo độ tương đồng ngữ nghĩa giữa các đoạn thân bài với từng vế điều kiện được trích xuất từ đề bài.
-*   **Đánh giá Mở bài & Kết bài (Intro & Conclusion Analysis)**:
-    *   **Mở bài**: Đánh giá độ dài, khả năng paraphrase đề bài (dựa trên mức độ trùng lặp từ vựng thấp nhưng tương đồng ngữ nghĩa cao) và phát hiện sự tồn tại của Thesis Statement.
-    *   **Kết bài**: Đánh giá sự hiện diện của các từ khóa báo hiệu kết luận (như *in conclusion, to sum up*), sự tóm tắt ý chính và đề xuất/dự đoán tương lai.
-    *   **Tính Nhất quán (Intro-Conclusion Consistency)**: Đo độ tương đồng về quan điểm và ý nghĩa giữa Mở bài và Kết bài nhằm đảm bảo tính thống nhất lập luận xuyên suốt bài viết.
+### 2. Flow 2: Heuristic Analysis & Semantic Measurement ([flow2_heuristic.py](file:///d:/05-06_HK2/nlp/Hybrid/flow2_heuristic.py))
+This flow objectively calculates linguistic metrics and writing structure using traditional NLP tools and Sentence Embeddings:
+*   **Grammar Analysis**:
+    *   Uses `language_tool_python` to detect and count grammar and spelling errors.
+    *   The system includes a smart filter using Named Entity Recognition (NER) and POS tagging (`SpaCy`) to eliminate false positive spelling errors (such as country names, personal names, and locations).
+*   **Vocabulary Measurement (CEFR)**:
+    *   Uses the `cefrpy` library and `SpaCy` parser to assign vocabulary levels based on the Common European Framework of Reference for Languages (CEFR: A1 to C2).
+    *   Provides statistical distribution of vocabulary levels in the essay and calculates the **average CEFR score** for the entire writing.
+*   **Coherence & Focus Measurement (Sentence Embeddings - MiniLM)**:
+    *   Uses the `sentence-transformers/all-MiniLM-L6-v2` model to convert sentences into feature vectors (embeddings).
+    *   **Paragraph Focus**: Calculates semantic similarity (Cosine Similarity) between supporting sentences in a paragraph and the topic sentence (usually the first sentence) to detect off-topic sentences.
+    *   **Paragraph Flow**: Measures semantic correlation between topic sentences of adjacent body paragraphs.
+    *   **Prompt Coverage**: Measures semantic similarity between body paragraphs and each extracted prompt requirement.
+*   **Introduction & Conclusion Analysis**:
+    *   **Introduction**: Evaluates length, paraphrasing capability (based on low vocabulary overlap but high semantic similarity), and detects the presence of a Thesis Statement.
+    *   **Conclusion**: Evaluates the presence of signaling transition words (such as *in conclusion, to sum up*), main points summarization, and future recommendations/predictions.
+    *   **Intro-Conclusion Consistency**: Measures similarity in perspective and meaning between the Introduction and Conclusion to ensure argumentative consistency throughout the essay.
 
-### 3. Luồng 3: Tổng hợp và Quyết định bởi LLM ([flow3_gemini.py](file:///d:/05-06_HK2/nlp/Hybrid/flow3_gemini.py))
-Mô hình ngôn ngữ lớn **Gemini-2.5-Flash** đóng vai trò là "Giám khảo đầu não":
-*   **Bước 0**: Phân tích đề bài để xác định dạng bài (Agree/Disagree, Discuss both views, Advantages/Disadvantages, v.v.), chủ đề chính, các vế cần thảo luận và các từ khóa quan trọng.
-*   **Bước Cuối**: Thu nhận toàn bộ kết quả điểm số tham khảo từ **DeBERTa (Luồng 1)** và toàn bộ báo cáo phân tích số liệu khách quan từ **Heuristics (Luồng 2)**. Gemini sẽ tổng hợp thông tin, đưa ra điểm số đánh giá cuối cùng (có quyền điều chỉnh điểm số từ DeBERTa dựa trên bằng chứng lỗi ngữ pháp/CEFR từ Luồng 2) và viết nhận xét chi tiết bằng tiếng Việt.
+### 3. Flow 3: Aggregation and Decision Making by LLM ([flow3_gemini.py](file:///d:/05-06_HK2/nlp/Hybrid/flow3_gemini.py))
+The **Gemini-2.5-Flash** model acts as the "core grader":
+*   **Step 0**: Analyzes the prompt to determine the essay type (Agree/Disagree, Discuss both views, Advantages/Disadvantages, etc.), main topic, key requirements to discuss, and important keywords.
+*   **Final Step**: Receives the reference scores from **DeBERTa (Flow 1)** and the objective data report from **Heuristics (Flow 2)**. Gemini synthesizes this information, makes the final grading decision (reserving the right to adjust DeBERTa scores based on grammar errors and CEFR data from Flow 2), and generates detailed feedback in Vietnamese.
 
 ---
 
-## 📁 Cấu trúc Thư mục Dự án
+## Project Directory Structure
 
-*   [deberta/](file:///d:/05-06_HK2/nlp/Hybrid/deberta) - Chứa trọng số và cấu hình mô hình DeBERTa fine-tuned.
+*   [deberta/](file:///d:/05-06_HK2/nlp/Hybrid/deberta) - Contains the weights and configuration for the fine-tuned DeBERTa model.
 *   [data/](file:///d:/05-06_HK2/nlp/Hybrid/data)
-    *   [ielts_writing_dataset_task2.csv](file:///d:/05-06_HK2/nlp/Hybrid/data/ielts_writing_dataset_task2.csv) - Tập dữ liệu IELTS gốc.
-    *   [ielts_writing_dataset_task2_predicted.csv](file:///d:/05-06_HK2/nlp/Hybrid/data/ielts_writing_dataset_task2_predicted.csv) - Tập dữ liệu đầu ra chứa kết quả chấm điểm.
-    *   [samples.py](file:///d:/05-06_HK2/nlp/Hybrid/data/samples.py) - Chứa đề bài và bài luận mẫu Band 6.5 để test nhanh.
+    *   [ielts_writing_dataset_task2.csv](file:///d:/05-06_HK2/nlp/Hybrid/data/ielts_writing_dataset_task2.csv) - Original IELTS dataset.
+    *   [ielts_writing_dataset_task2_predicted.csv](file:///d:/05-06_HK2/nlp/Hybrid/data/ielts_writing_dataset_task2_predicted.csv) - Output dataset containing grading results.
+    *   [samples.py](file:///d:/05-06_HK2/nlp/Hybrid/data/samples.py) - Contains sample IELTS prompts and Band 6.5 essays for quick testing.
 *   [utils/](file:///d:/05-06_HK2/nlp/Hybrid/utils)
-    *   [helpers.py](file:///d:/05-06_HK2/nlp/Hybrid/utils/helpers.py) - Các hàm phụ trợ (Quy tắc làm tròn điểm IELTS).
-*   [app.py](file:///d:/05-06_HK2/nlp/Hybrid/app.py) - 🖥️ Giao diện Web UI (sử dụng Gradio).
-*   [config.py](file:///d:/05-06_HK2/nlp/Hybrid/config.py) - ⚙️ File cấu hình hệ thống (API key, threshold similarity).
-*   [flow1_deberta.py](file:///d:/05-06_HK2/nlp/Hybrid/flow1_deberta.py) - 🔬 Code thực thi Luồng 1 (Deep Learning).
-*   [flow2_heuristic.py](file:///d:/05-06_HK2/nlp/Hybrid/flow2_heuristic.py) - 🔬 Code thực thi Luồng 2 (NLP Heuristics & Sentence Transformer).
-*   [flow3_gemini.py](file:///d:/05-06_HK2/nlp/Hybrid/flow3_gemini.py) - 🔬 Code tương tác API Gemini (Phân tích & Tổng hợp).
-*   [main.py](file:///d:/05-06_HK2/nlp/Hybrid/main.py) - 🚀 Điểm khởi chạy pipeline tích hợp.
-*   [prompts.py](file:///d:/05-06_HK2/nlp/Hybrid/prompts.py) - 📝 Các mẫu System & User Prompt cho Gemini.
-*   [requirements.txt](file:///d:/05-06_HK2/nlp/Hybrid/requirements.txt) - 📦 Các thư viện dependency của dự án.
+    *   [helpers.py](file:///d:/05-06_HK2/nlp/Hybrid/utils/helpers.py) - Helper functions (IELTS band score rounding rules).
+*   [app.py](file:///d:/05-06_HK2/nlp/Hybrid/app.py) - Web UI (built with Gradio).
+*   [config.py](file:///d:/05-06_HK2/nlp/Hybrid/config.py) - System configuration file (API keys, similarity thresholds).
+*   [flow1_deberta.py](file:///d:/05-06_HK2/nlp/Hybrid/flow1_deberta.py) - Execution code for Flow 1 (Deep Learning).
+*   [flow2_heuristic.py](file:///d:/05-06_HK2/nlp/Hybrid/flow2_heuristic.py) - Execution code for Flow 2 (NLP Heuristics & Sentence Transformer).
+*   [flow3_gemini.py](file:///d:/05-06_HK2/nlp/Hybrid/flow3_gemini.py) - Gemini API interaction code (Analysis & Synthesis).
+*   [main.py](file:///d:/05-06_HK2/nlp/Hybrid/main.py) - Entry point to launch the integrated pipeline.
+*   [prompts.py](file:///d:/05-06_HK2/nlp/Hybrid/prompts.py) - System & User Prompt templates for Gemini.
+*   [requirements.txt](file:///d:/05-06_HK2/nlp/Hybrid/requirements.txt) - Project library dependencies.
 
 ---
 
-## 🧮 Quy tắc Tính và Làm Tròn Điểm
+## Score Calculation & Rounding Rules
 
-Điểm số tổng thể (Overall Band Score) được tính dựa trên trung bình cộng của 4 tiêu chí thành phần và được làm tròn theo quy tắc chuẩn của kỳ thi IELTS:
-*   Nếu phần thập phân $< 0.25$ $\rightarrow$ Làm tròn xuống số nguyên gần nhất (Ví dụ: $6.125 \rightarrow 6.0$).
-*   Nếu $0.25 \le$ phần thập phân $< 0.75$ $\rightarrow$ Làm tròn thành $.5$ (Ví dụ: $6.25 \rightarrow 6.5$ hoặc $6.6 \rightarrow 6.5$).
-*   Nếu phần thập phân $\ge 0.75$ $\rightarrow$ Làm tròn lên số nguyên tiếp theo (Ví dụ: $6.75 \rightarrow 7.0$ hoặc $6.875 \rightarrow 7.0$).
+The Overall Band Score is calculated by averaging the scores of the 4 individual criteria and rounding according to standard IELTS guidelines:
+*   If the decimal part $< 0.25$ $\rightarrow$ Round down to the nearest whole band (e.g., $6.125 \rightarrow 6.0$).
+*   If $0.25 \le$ decimal part $< 0.75$ $\rightarrow$ Round to the nearest $.5$ band (e.g., $6.25 \rightarrow 6.5$ or $6.6 \rightarrow 6.5$).
+*   If the decimal part $\ge 0.75$ $\rightarrow$ Round up to the next whole band (e.g., $6.75 \rightarrow 7.0$ or $6.875 \rightarrow 7.0$).
 
-Quy tắc này được định nghĩa tại hàm `round_band_score` trong file [helpers.py](file:///d:/05-06_HK2/nlp/Hybrid/utils/helpers.py).
+These rules are implemented in the `round_band_score` function within [helpers.py](file:///d:/05-06_HK2/nlp/Hybrid/utils/helpers.py).
 
 ---
 
-## 🛠️ Hướng dẫn Cài đặt & Sử dụng
+## Installation & Usage Guide
 
-### 1. Cài đặt môi trường
-Đảm bảo bạn đã cài đặt Python (phiên bản khuyến nghị $\ge 3.9$). Cài đặt các thư viện cần thiết bằng lệnh:
+### 1. Environment Setup
+Make sure you have Python installed (recommended version $\ge 3.9$). Install the required libraries using:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-*Lưu ý: Thư viện `spaCy` cần tải gói ngôn ngữ tiếng Anh sau khi cài đặt:*
+*Note: After installing, you need to download the English language model for `spaCy`:*
 ```bash
 python -m spacy download en_core_web_sm
 ```
 
-### 2. Cấu hình Gemini API Key
-Mở file [config.py](file:///d:/05-06_HK2/nlp/Hybrid/config.py) và điền API Key của bạn vào biến `GEMINI_API_KEY`, hoặc thiết lập biến môi trường trên hệ thống:
+### 2. Configure Gemini API Key
+Open [config.py](file:///d:/05-06_HK2/nlp/Hybrid/config.py) and fill in your API Key in the `GEMINI_API_KEY` variable, or set it as a system environment variable:
 
 ```powershell
-# Trên Windows PowerShell
+# On Windows PowerShell
 $env:GEMINI_API_KEY="YOUR_ACTUAL_API_KEY"
 ```
 
-### 3. Chạy kiểm tra bằng CLI
-Bạn có thể chạy thử nghiệm pipeline chấm điểm tích hợp 3 luồng với đề bài và bài luận mẫu trong thư mục `data/samples.py` bằng cách chạy:
+### 3. Run CLI Test
+You can test the 3-flow integrated grading pipeline with the sample prompts and essays in the `data/samples.py` file by running:
 
 ```bash
 python main.py
 ```
 
-Kết quả chấm điểm chi tiết cùng nhận xét từ Gemini sẽ được hiển thị ngay trên terminal của bạn.
+Detailed scoring results along with feedback from Gemini will be displayed directly in your terminal.
 
-### 4. Khởi chạy Giao diện Web UI (Gradio)
-Để sử dụng hệ thống một cách trực quan, hãy khởi động ứng dụng Web bằng cách chạy file [app.py](file:///d:/05-06_HK2/nlp/Hybrid/app.py):
+### 4. Launch Web UI (Gradio)
+To use the system with a graphical interface, start the web application by running [app.py](file:///d:/05-06_HK2/nlp/Hybrid/app.py):
 
 ```bash
 python app.py
 ```
 
-Sau khi khởi chạy thành công, giao diện sẽ xuất hiện tại địa chỉ local: [http://127.0.0.1:7860](http://127.0.0.1:7860). Giao diện Gradio được tùy biến CSS đẹp mắt, cho phép người dùng nhập đề bài, dán bài luận, nhấn nút "Score" để nhận kết quả chấm điểm trực quan và phản hồi bằng tiếng Việt.
+Upon successful startup, the interface will be accessible at: [http://127.0.0.1:7860](http://127.0.0.1:7860). The Gradio interface features custom styled CSS, allowing users to enter a prompt, paste an essay, and click "Score" to receive visual grading results and feedback in Vietnamese.
 
 ---
 
-## 📊 Mô tả Chi tiết Dữ liệu Đầu ra của Gemini (JSON Schema)
+## Detailed Output Data Schema for Gemini (JSON Schema)
 
-Khi thực hiện chấm điểm cuối cùng, Gemini sẽ trả về một cấu trúc dữ liệu JSON chuẩn xác như sau để tích hợp vào ứng dụng:
+During the final grading step, Gemini returns a structured JSON object as defined below for application integration:
 
 ```json
 {
@@ -140,8 +146,8 @@ Khi thực hiện chấm điểm cuối cùng, Gemini sẽ trả về một cấ
     "Grammar": 6.5,
     "Overall": 6.5
   },
-  "adjustment_reason": "Giải thích chi tiết lý do điều chỉnh hoặc đồng ý với điểm số từ DeBERTa...",
-  "feedback_vietnamese": "Bài viết có luận điểm rõ ràng, tuy nhiên đoạn thân bài thứ 2 còn một số câu bị lệch đề (focus score thấp). Về mặt ngữ pháp cần hạn chế các lỗi chia động từ...",
+  "adjustment_reason": "Detailed explanation of why scores were adjusted or agreed upon from DeBERTa...",
+  "feedback_vietnamese": "The essay has clear viewpoints, however, the second body paragraph contains some off-topic sentences (low focus score). Regarding grammar, it is necessary to limit verb conjugation errors...",
   "confidence_percent": 90
 }
 ```
